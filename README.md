@@ -25,3 +25,8 @@ Open http://localhost:8000. Serve via HTTP to enable browser localStorage.
 Rebuild: run `python3 build.py`, then `python3 assemble.py`.
 
 V2: warm editorial palette, sidebar, adaptive home layout, original SVG illustrations, search (Ctrl/Cmd+K), light/dark theme, resume learning, mobile layout. Includes all 36 lessons, 12 deterministic labs and 50 evaluation examples. Simulations are illustrative, not measured benchmarks. No account sync, live model execution, or drag-and-drop system builder; the capstone is a guided design worksheet. Progress stays in the current browser. Review educational content and model rates before public launch.
+
+
+## Career Studio beta
+
+Open `career.html` for role-based roadmaps, job description matching, incident drills, engineering exercises and evidence tracking. See [CAREER_STUDIO.md](CAREER_STUDIO.md).
