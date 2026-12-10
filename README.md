@@ -30,3 +30,7 @@ V2: warm editorial palette, sidebar, adaptive home layout, original SVG illustra
 ## Career Studio beta
 
 Open `career.html` for role-based roadmaps, job description matching, incident drills, engineering exercises and evidence tracking. See [CAREER_STUDIO.md](CAREER_STUDIO.md).
+
+## Curriculum depth
+
+Read the [curriculum quality standard](CURRICULUM_STANDARD.md) and open [Inside LLM inference](inference-deep-dive.html) for the first expanded chapter.

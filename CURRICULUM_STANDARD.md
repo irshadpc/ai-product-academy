@@ -1,0 +1,8 @@
+# Curriculum quality standard
+Adopted 2026-12-11, for the 200-cycle program. The hourly schedule and all safety gates remain unchanged.
+
+Each substantial lesson must support observable competency, not word count. Evaluate on a 0–2 scale in ten dimensions: prerequisite clarity; precise definitions; mechanism and mental model; factual accuracy and dated primary sources; correct worked examples with units; purposeful visualization or runnable exercise; failure modes and trade-offs; independent practice with separate hints/solutions; objective assessment and feedback; transfer to a new production context. Target at least 16/20, with no zero in factual accuracy, practice or assessment. A reviewer must solve the exercises, verify arithmetic and state any untested assumptions. Do not claim external certification or guaranteed employment.
+
+Course progression: foundations → AI fundamentals → applied engineering → production systems → architecture → professional mastery. Keep distinct role prerequisites for applied AI engineering, ML/LLM specialization, FDE, AI platform, architecture and product leadership. Include cumulative projects, independent tests, incident drills and interview defense. Prefer rewriting shallow lessons over adding more cards. Dedicate at least 60% of discretionary cycle effort to curriculum, practice and assessment; safety and reliability may override this with a documented reason.
+
+Reference chapter: [Inside LLM inference](inference-deep-dive.html). Future chapters should build on this pattern while varying length and activities by topic. The chapter is content-reviewed and arithmetic-checked, not proof of learner effectiveness. Collect learner evidence before asserting effectiveness.
