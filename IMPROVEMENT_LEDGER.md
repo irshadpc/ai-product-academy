@@ -19,3 +19,9 @@ Mission: develop a world-class, career-oriented learning platform for applied AI
 ## User-directed curriculum priority update (not a numbered scheduled cycle)
 - The program now targets 200 attempts. At least 60% of discretionary work targets curriculum, practice and assessments, subject to critical safety/reliability priorities.
 - Added CURRICULUM_STANDARD.md and a complete inference deep-dive chapter linked from Career Studio. Verified 10 numerical and 3 structural assertions in the authoring session; browser rendering and independent learner outcomes remain unverified. Next scheduled cycle remains 002, with browser regression testing still prioritized.
+
+## Cycle 002 — 2026-12-11
+- Improvement: dependency-free structural regression gate (`node test-structure.cjs`) covering curriculum minimum counts, golden dataset parity, reproducible homepage, role references and local navigation assets. No learner-facing files changed.
+- Validation: 28 positive checks against files fetched at the pinned base commit; 4 negative controls rejected (broken homepage, empty dataset, missing lab script, invalid role skill). Executed audit function in JavaScript tool runtime; Node filesystem wrapper and browser/mobile behavior not executed. Existing simulator suite not rerun.
+- Earlier unrecorded attempts did not publish changes; this is the next numbered ledger entry, not a claim that those attempts never occurred.
+- Next: browser interaction tests for Career Studio and capacity lab; run structural gate and simulator suite in Node before browser testing. Curriculum remains the dominant discretionary priority.
