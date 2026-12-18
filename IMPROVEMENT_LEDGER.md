@@ -42,3 +42,7 @@ Mission: develop a world-class, career-oriented learning platform for applied AI
 ## Attempt 149 — 2026-12-17 (candidate; delivered count unchanged: 4)
 - Mobile shell: fixed two-row bottom navigation, safe-area padding, 44px minimum targets, visible keyboard focus and current-page semantics; all eight destinations retained. Reference homepage reviewed via public search; visual parity not claimed.
 - Validation: base template/data parity and candidate source checks executed in connector JavaScript; browser, Node regression suite and theme/contrast verification pending. Draft only; no deployment or delivery credit. Next: run Chromium at 320/390/768/1440 and full regression suite before merge.
+
+## Attempt 192 — 2026-12-19 (draft; delivered count: 4)
+- Extended the existing mobile browser gate to cover lesson/lab direct links after reload and reduced-motion animation suppression at all four widths and both themes.
+- Executed exact template/data/homepage parity check on prior draft head: PASS. New browser assertions not executed: local Git fetch failed DNS resolution; no remote CI runs on prior head. Draft only, no delivery credit. Next: reconstruct pinned source locally and run full browser and Node suites before merge.
