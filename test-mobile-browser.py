@@ -36,6 +36,16 @@ def verify(browser, width, theme):
         if width <= 760:
             page.evaluate('window.scrollTo(0, document.documentElement.scrollHeight)')
             assert page.evaluate("document.querySelector('footer').getBoundingClientRect().bottom <= document.querySelector('header nav').getBoundingClientRect().top + 1"), (width, label)
+    # Direct links must select the parent destination, including after reload.
+    for fragment, parent in [('lesson/0/0', 'Curriculum'), ('lab/0/0', 'Playground')]:
+        page.goto('https://academy.test/#' + fragment)
+        page.reload()
+        assert nav.locator('[aria-current=page]').inner_text().strip().endswith(parent)
+        assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
+    page.emulate_media(reduced_motion='reduce')
+    page.goto('https://academy.test/#home/0/0')
+    assert page.locator('.hero-art animate').count() > 0
+    assert page.locator('.hero-art animate').first.evaluate("(el) => getComputedStyle(el).display") == 'none'
     assert not errors, errors
     page.close()
 
