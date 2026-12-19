@@ -1,0 +1,10 @@
+'use strict';
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const t=fs.readFileSync(__dirname+'/index.template.html','utf8');
+const h=fs.readFileSync(__dirname+'/index.html','utf8');
+assert.equal(t.replace('/*__DATA__*/',fs.readFileSync(__dirname+'/data.js','utf8')),h);
+assert.ok(t.includes('aria-current="page"'));
+assert.ok(t.includes('repeat(4,minmax(0,1fr))'));
+assert.ok(t.includes('env(safe-area-inset-bottom,0px)'));
+console.log('PASS: mobile shell source checks (not browser tests)');
