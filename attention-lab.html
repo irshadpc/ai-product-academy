@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Predict, calculate, and test one row of causal self-attention.">
+<title>One row of causal attention · AI Product Architecture Academy</title>
+<link rel="stylesheet" href="./career.css">
+<style>
+article{max-width:800px;margin:auto}
+fieldset{min-width:0;border:1px solid var(--line);border-radius:12px;margin:0 0 1em;padding:12px}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-weight:700}
+th,td{text-align:left;padding:.4em .3em;border-bottom:1px solid var(--line)}
+label.inline{display:flex;gap:.4em;align-items:baseline}
+details{margin:1em 0}
+summary:focus-visible,input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.skip{position:absolute;transform:translateY(-200%)}.skip:focus{transform:none;background:var(--paper);padding:.5em}
+</style>
+<script defer src="./attention-lab.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to chapter</a>
+<main id="main" tabindex="-1"><article>
+<p><a href="./career.html">Career Studio</a> / Paper to code</p>
+<p class="eyebrow">Transformer foundations · 10–15 minutes</p>
+<h1>What can a token attend to?</h1>
+<p>By the end, you can calculate an attention row, catch future-token leakage in a test, and explain what doubling context does to the number of candidate scores. Prerequisite: multiply and add vector entries; the worked example supplies the exponential values.</p>
+<section class="card"><h2>Query, key, value</h2>
+<p>A query describes what one position is looking for; each key is compared with it; each value supplies a vector to mix into the result. In self-attention, all three matrices come from the same sequence through separate projections. Here they are fixed by hand so the arithmetic is visible.</p>
+<p>Dot each key with the query, divide by the square root of the query/key width, exclude disallowed positions, then normalize the remaining exponential scores so their weights sum to one. The output is the weighted sum of the value vectors. A causal mask allows the current and earlier positions, not the later ones. Setting a forbidden logit to zero instead of excluding it leaks weight because exp(0) is 1.</p>
+</section>
+<section class="card"><h2>Predict, then run</h2>
+<p>Toy sequence: <strong>refund → pending → settled</strong>. You are calculating the row at <strong>pending</strong>. Its query is [0, 2, 0, 0]. The raw dot products are 0, 2, and 4. This is vector arithmetic on fabricated inputs, not a model inference, payment status, or proof of why a model answered a certain way.</p>
+<form id="attention-form">
+<fieldset><legend>Settings and prediction</legend>
+<label class="inline"><input id="causal" type="checkbox" checked> Enable causal mask</label>
+<label class="inline"><input id="scale" type="checkbox" checked> Divide scores by √4</label>
+<label for="prediction">Will the later “settled” token get any weight?</label>
+<select id="prediction" required><option value="">Choose a prediction</option><option value="yes">Yes</option><option value="no">No</option></select>
+</fieldset>
+<button class="primary" type="submit">Check prediction and run</button>
+</form>
+<noscript><p>Requires JavaScript to run. The worked example below is available without it.</p></noscript>
+<p id="feedback" class="feedback" role="status"></p>
+<div id="result" hidden>
+<table><caption>Attention row at “pending” (display rounded)</caption>
+<thead><tr><th scope="col">Token</th><th scope="col">Score</th><th scope="col">Weight</th></tr></thead>
+<tbody><tr><th scope="row">refund</th><td id="logit-0"></td><td id="weight-0"></td></tr>
+<tr><th scope="row">pending</th><td id="logit-1"></td><td id="weight-1"></td></tr>
+<tr><th scope="row">settled</th><td id="logit-2"></td><td id="weight-2"></td></tr></tbody>
+</table>
+<p>Mixed value vector: <strong id="vector"></strong></p>
+</div>
+<details><summary>Worked example: mask and scaling on</summary>
+<p>Divide by 2, then exclude the third position: 0, 1, masked. The first two exponential scores are 1 and about 2.718. After normalization, the weights are about 0.269, 0.731, 0. Their values are [1, 0], [0, 1], and [4, 4], so the weighted sum is about [0.269, 0.731]. The masked value contributes nothing.</p>
+</details></section>
+<section class="card"><h2>Break it and transfer it</h2>
+<ol>
+<li>Keep the mask on and turn scaling off. Predict which unmasked position gains weight. Verify that the masked position stays exactly zero.</li>
+<li>Write a regression test: change only the last value to [500, 500]. The middle output must stay the same with the mask on; confirm it changes with the mask off so the test can detect the bug. For a broader prefix-invariance test, vary a later key as well.</li>
+<li>A dense attention grid grows from 128 × 128 to 256 × 256 at fixed head width. How many entries is that, and why is this not a latency benchmark? For production verification, compare same-hardware prefill timings with fixed batch size in a serving experiment.</li>
+</ol>
+<details><summary>Check your answers after trying</summary>
+<p>The middle position gains weight (0.881 versus 0.731); the third stays zero. A test should compare output vectors, not only the displayed rounded weights. The dense grid grows from 16,384 to 65,536 entries (4×); that counts grid entries, not measured memory or time. Causal masking, backend implementation, and hardware can change what gets computed, stored, or spent in wall time.</p>
+</details></section>
+<p>References: <a href="https://arxiv.org/html/1706.03762v7#S3.SS2">Vaswani et al., <cite>Attention Is All You Need</cite>, §3.2 (2017)</a>; <a href="https://www.3blue1brown.com/lessons/attention/">Grant Sanderson’s visual lesson (2024)</a>. Continue with <a href="./inference-deep-dive.html">Inside LLM inference</a>.</p>
+</article></main>
+</body></html>
