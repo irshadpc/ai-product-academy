@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forward Deployed Engineer interview practice · Career Studio</title>
+<link rel="stylesheet" href="./career.css">
+<style>
+main{max-width:920px}h1{max-width:20ch}nav{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:22px}
+summary{cursor:pointer;font-weight:650;padding:10px 0}summary:focus-visible{outline:3px solid var(--accent)}
+details{border-top:1px solid var(--line)}details p{margin:6px 0 16px}blockquote{font:1.4rem/1.4 Georgia,serif;margin:18px 0;border-left:4px solid var(--accent);padding-left:16px}
+pre{font-size:14px}button,select{max-width:100%}#clock{font:700 1.6rem monospace;color:var(--accent)}
+#practice label{display:flex;align-items:center;gap:10px;font-weight:500;margin-bottom:14px}#practice input{width:20px;height:20px;accent-color:var(--accent)}
+#practice details[hidden]{display:none}#practice summary{padding:15px 0}#practice details[open]{background:var(--sub);padding:0 12px 4px;border-radius:10px}
+#count{font-variant-numeric:tabular-nums}li{margin-bottom:8px}.row{margin:12px 0}section{scroll-margin-top:16px}small,.muted{color:#655b51}
+</style></head><body><main>
+<nav><a href="./career.html">← Career Studio</a><a href="./quota-lab.html">Usage limits lab</a><a href="./production-case-studies.html">Production cases</a></nav>
+<p class="eyebrow">Forward Deployed Engineer · Interview practice</p>
+<h1>From a customer complaint to a working pilot</h1>
+<p>A merchant says its payout dashboard is wrong. You have one hour with the operations lead. Find out what went wrong, show how you would test a fix and explain what the team can safely release.</p>
+<nav><a href="#case">Customer case</a><a href="#build">Coding task</a><a href="#defence">Demo and role-play</a><a href="#practice">42 prompts</a><a href="#plan">Four-week plan</a></nav>
+<section class="card" id="case">
+<h2>Run a 60-minute mock</h2>
+<p>Work with a partner or speak your answer aloud. Use the timer for the whole case or a short answer. Open each customer reply only after you ask a question.</p>
+<div class="row"><label for="duration">Practice time</label><select id="duration"><option value="3600">60 minutes</option><option value="2700">45 minutes</option><option value="120">2 minutes</option></select><span id="clock" role="timer">60:00</span><button class="primary" id="start">Start</button><button id="reset">Reset timer</button></div>
+<p id="status" role="status"></p>
+<blockquote>“Your dashboard shows more payouts than the bank. Our support team has stopped using it. Can AI fix this?”</blockquote>
+<p><b>First 10 minutes.</b> Ask who uses the screen, which decision is blocked and how they found the discrepancy.</p>
+<details><summary>Customer reply about the workflow</summary><p>Support agents check whether a merchant has been paid. Yesterday one agent promised payment based on a repeated event. The operations lead owns the daily close. A wrong confirmation is worse than a delayed reply.</p></details>
+<p><b>Minutes 10–20.</b> Define a measurable outcome and one condition that would stop the pilot.</p>
+<details><summary>Customer reply about success</summary><p>Reviewers spend a median of 18 minutes per exception. We want 12 or less within four weeks. Any unsupported confirmation stops the pilot. Measure unresolved items too, so difficult cases cannot silently disappear.</p></details>
+<p><b>Minutes 20–30.</b> Identify the source of truth, freshness, access and record identity. Ask what happens at the daily cutoff.</p>
+<details><summary>Customer reply about the data</summary><p>The bank owns a daily settlement file. Engineering owns an event feed that retries deliveries. Two merchants can share a reference. Some bank files arrive the following morning. You have read-only access to masked exports for one pilot group.</p></details>
+<p><b>Minutes 30–50.</b> Draw the smallest working flow. Decide which steps require a model. Explain how to reverse the rollout.</p>
+<p><b>Final 10 minutes.</b> The bank file is now six hours late. Explain what the customer will see and who will own the next update.</p>
+<details><summary>Compare with a worked proposal</summary><p>Separate the count of events from the count of settled payouts. Validate and deduplicate the events, then compare merchant, reference, currency and amount against bank evidence for the same cutoff. Treat a late file as missing evidence. Show the last verified time, route mismatches to review and keep the previous manual workflow available.</p><p>Start with a read-only queue for one team. Compare matched case types before and during the pilot. A reduction from 18 to 12 minutes would save six minutes per comparable case at the median, a one-third reduction. Check the open backlog and audit every positive confirmation. Stop on an unsupported claim. Consider a cited explanation assistant only if reading evidence remains the bottleneck.</p></details>
+</section>
+<section id="build" class="card"><h2>Build a reconciliation report</h2>
+<p>Use Python or your preferred language. All amounts below are synthetic INR paise. Each event represents a proposed payout. Each bank row represents settlement evidence. Assume one business date, one currency and a complete bank file for this fixture.</p>
+<pre>event,merchant,reference,paise
+e1,A,R7,12500
+e1,A,R7,12500
+e2,B,R7,8000
+e3,A,R8,4200
+e4,A,,500
+e5,A,R9,invalid
+e6,A,R10,600
+
+bank_merchant,reference,paise
+A,R7,12500
+B,R7,8100
+A,R11,300</pre>
+<ol><li>Parse both files. Reject a missing key or a non-positive, non-integer amount and preserve a reason with the row number.</li><li>Collapse exact redeliveries by merchant and event ID. Quarantine conflicting payloads for the same identity. Never count either conflicting version.</li><li>Join on merchant and reference. Report exact matches, unequal amounts, feed-only and bank-only items. Route ambiguous many-to-one matches for review.</li><li>Extend the design to a late bank file. Test an empty file, a repeated batch and two tenants sharing a reference. Explain the difference between an empty authoritative file and a missing one.</li></ol>
+<form id="check"><label for="answer">Enter six comma-separated counts in this order</label>
+<p>Invalid rows, redundant copies, exact matches, amount mismatches, feed-only items, bank-only items</p>
+<input type="text" id="answer" required autocomplete="off"><div class="row"><button class="primary">Check counts</button><span role="status" id="feedback"></span></div></form>
+<details><summary>Hint</summary><p>After validation and exact deduplication, four feed events remain. Allocate each to exactly one outcome. Keep A and B separate even where both use R7.</p></details>
+<details id="solution" hidden><summary>Review the row-by-row result</summary><p>e4 lacks a reference and e5 has an invalid amount. Ignore one copy of e1. A/R7 matches at ₹125. B/R7 differs by ₹1. A/R8 and A/R10 are feed-only. A/R11 is bank-only. The six counts are 2, 1, 1, 1, 2, 1. A correct total alone cannot prove row-level correctness.</p></details>
+<noscript>The answer checker and timer require JavaScript. Check both R7 entries separately.</noscript>
+</section>
+<section id="defence" class="card"><h2>Defend the pilot</h2>
+<p><b>Take-home.</b> Deliver a one-command local demo with synthetic data, tests, a diagram and a short decision record. Show a successful match and a late file. Add 20 labelled cases covering duplicates, conflicting amounts, access boundaries and missing evidence. Report correct outcomes out of 20 and unsupported confirmations separately. A perfect score on this small set still leaves uncertainty.</p>
+<p><b>Design review.</b> Draw the customer boundary around authentication, tenant-scoped reads and the audit store. Show which fields reach any model. Restrict retrieval by permissions before ranking. Verify evidence deterministically, route uncertainty to staff and retain an off switch. Compare the rules-only baseline with an assisted workflow using review time, error rate and cost per resolved case.</p>
+<blockquote>“The CEO wants green payment badges everywhere by Friday. Why are you holding this up?”</blockquote>
+<details><summary>Try a 90-second customer response, then compare</summary><p>“You need a reliable answer before the weekend. Which merchants are most affected? We can show verified rows now, with a timestamp and a review queue for the rest. That leaves some manual work. We can also keep the current process until the bank sends a complete file, which delays the rollout. I recommend the limited pilot. I’ll own the discrepancy list and review it with your operations lead at 3 pm tomorrow. Can we agree on that checkpoint?”</p></details>
+<p><b>Values round.</b> Describe a real time you revised an estimate or challenged a risky request. Separate your decision from the team’s work. Give the actual result, explain any missing measurement and name one thing you would change.</p></section>
+<section class="card" id="practice"><h2>42 interview prompts</h2><p>Speak for two minutes before opening each guide. Tick a prompt after you retry it. Only your checkmarks are saved locally when storage is available.</p>
+<div class="row"><label for="filter">Topic</label><select id="filter"><option value="all">All prompts</option><option>Coding</option><option>AI design</option><option>Operations</option><option>Customer</option><option>Ownership</option><option>Ask the team</option></select><span id="count" role="status"></span></div>
+<details data-topic="Coding"><summary>1. Two API clients share one global allowance. How do you handle simultaneous requests?</summary><p>Check both budgets in one atomic operation. Show a race at the last credit and define a retry response.</p><label><input type="checkbox" value="1"> Practised again</label></details>
+<details data-topic="Coding"><summary>2. A write timed out after reaching a partner. Is a retry safe?</summary><p>Look up the operation key, reconcile unknown outcomes and bound retries with jitter. Explain what happens without partner deduplication.</p><label><input type="checkbox" value="2"> Practised again</label></details>
+<details data-topic="Coding"><summary>3. What should happen when the last row of a batch is corrupt?</summary><p>Define whether partial acceptance is allowed. Preserve row numbers and reconcile input, accepted and rejected counts.</p><label><input type="checkbox" value="3"> Practised again</label></details>
+<details data-topic="Coding"><summary>4. A cache now has a memory ceiling. What changes?</summary><p>Track bytes on insert and replacement, evict least-recent entries until under budget and handle one oversized value.</p><label><input type="checkbox" value="4"> Practised again</label></details>
+<details data-topic="Coding"><summary>5. Why did a join double the payout total?</summary><p>Check key uniqueness on each side. Show a minimal counterexample and validate cardinality before aggregating.</p><label><input type="checkbox" value="5"> Practised again</label></details>
+<details data-topic="Coding"><summary>6. The source changes during pagination. How can you avoid gaps?</summary><p>Use a stable ordered cursor and snapshot or watermark. Deduplicate replays and test an insertion between pages.</p><label><input type="checkbox" value="6"> Practised again</label></details>
+<details data-topic="Coding"><summary>7. How would you process a file larger than memory?</summary><p>Stream validated chunks and spill deduplication state to indexed storage. Resume from a committed checkpoint.</p><label><input type="checkbox" value="7"> Practised again</label></details>
+<details data-topic="Coding"><summary>8. How would you change an unfamiliar parser safely?</summary><p>Write a characterization test, trace one record and isolate the change. Demonstrate the same output on prior fixtures.</p><label><input type="checkbox" value="8"> Practised again</label></details>
+<details data-topic="AI design"><summary>9. Could a small rules engine solve this customer request?</summary><p>Give a measurable baseline. Identify where ambiguity remains and test whether model assistance improves that slice.</p><label><input type="checkbox" value="9"> Practised again</label></details>
+<details data-topic="AI design"><summary>10. How do you search private documents after a permission change?</summary><p>Apply current access rules to candidates and cached results. Test revocation and two tenants with identical queries.</p><label><input type="checkbox" value="10"> Practised again</label></details>
+<details data-topic="AI design"><summary>11. How would you evaluate a cheaper embedding model?</summary><p>Compare recall on labelled queries by language and tenant, then measure latency, cost and downstream answer quality.</p><label><input type="checkbox" value="11"> Practised again</label></details>
+<details data-topic="AI design"><summary>12. When would you adapt a model instead of changing retrieval?</summary><p>Separate missing facts from repeated behaviour failures. Compare held-out performance against a simpler prompt baseline.</p><label><input type="checkbox" value="12"> Practised again</label></details>
+<details data-topic="AI design"><summary>13. How should a support assistant respond to conflicting evidence?</summary><p>Show the sources and their timestamps, withhold the disputed conclusion and route to a named reviewer.</p><label><input type="checkbox" value="13"> Practised again</label></details>
+<details data-topic="AI design"><summary>14. An email suggests changing the payout destination. What can your agent do?</summary><p>Treat the email as untrusted data. Restrict tools to authorised reads and require a separate verified change process.</p><label><input type="checkbox" value="14"> Practised again</label></details>
+<details data-topic="AI design"><summary>15. How would you resume an agent after its context fills?</summary><p>Save evidence references, unresolved tasks and completed action IDs. Recheck access and state before continuing.</p><label><input type="checkbox" value="15"> Practised again</label></details>
+<details data-topic="AI design"><summary>16. What would make you choose a hosted model for a private workload?</summary><p>Map allowed data flows, operational capacity, measured quality, latency and total cost. Identify the approval needed.</p><label><input type="checkbox" value="16"> Practised again</label></details>
+<details data-topic="Operations"><summary>17. The first token arrives quickly but the answer feels slow. Where do you look?</summary><p>Measure queue delay, time to first token, output length and decode speed separately. Streaming changes perceived delay.</p><label><input type="checkbox" value="17"> Practised again</label></details>
+<details data-topic="Operations"><summary>18. Can a batch job share capacity with live chat?</summary><p>Reserve interactive capacity, bound queue wait and test fairness under overload. Name a job you would defer.</p><label><input type="checkbox" value="18"> Practised again</label></details>
+<details data-topic="Operations"><summary>19. How would you undo a prompt release that degraded accuracy?</summary><p>Version prompt, model and retrieval settings together. Compare the same test slice and restore the last healthy bundle.</p><label><input type="checkbox" value="19"> Practised again</label></details>
+<details data-topic="Operations"><summary>20. What happens when a vendor is unavailable during close?</summary><p>Bound timeouts, isolate failures and display last verified freshness. Give an owner and a recovery test.</p><label><input type="checkbox" value="20"> Practised again</label></details>
+<details data-topic="Operations"><summary>21. How do you know the new assistant is helping after launch?</summary><p>Compare similar cohorts against baseline. Track unresolved cases, handling time, unsupported answers and reviewer overrides.</p><label><input type="checkbox" value="21"> Practised again</label></details>
+<details data-topic="Operations"><summary>22. Write the first paragraph of a customer incident report.</summary><p>Give confirmed impact, affected interval, current mitigation and next update. Label uncertain causes clearly.</p><label><input type="checkbox" value="22"> Practised again</label></details>
+<details data-topic="Operations"><summary>23. Your pilot expands to ten customers. What changes first?</summary><p>Separate tenant policies from shared code. Verify isolation, noisy-neighbour controls and per-tenant rollout.</p><label><input type="checkbox" value="23"> Practised again</label></details>
+<details data-topic="Operations"><summary>24. What evidence supports a 99.95% agreement claim?</summary><p>Define eligible decisions and independent reference outcomes. Report the denominator, disagreements and coverage gaps.</p><label><input type="checkbox" value="24"> Practised again</label></details>
+<details data-topic="Customer"><summary>25. How do you open a meeting with an unhappy support lead?</summary><p>Acknowledge the impact. Ask for one recent example and walk through the decision that failed.</p><label><input type="checkbox" value="25"> Practised again</label></details>
+<details data-topic="Customer"><summary>26. The client wants a guaranteed fix tomorrow. What do you say?</summary><p>Separate containment from a permanent fix. Offer scoped options, trade-offs and a dated checkpoint.</p><label><input type="checkbox" value="26"> Practised again</label></details>
+<details data-topic="Customer"><summary>27. A team refuses to use your new dashboard. How do you diagnose it?</summary><p>Observe a real workflow and compare the tool with the existing workaround. Pilot one change with a willing user.</p><label><input type="checkbox" value="27"> Practised again</label></details>
+<details data-topic="Customer"><summary>28. Your sponsor requests access outside their scope. How do you respond?</summary><p>Clarify the outcome, explain the boundary and propose approved aggregate or masked data.</p><label><input type="checkbox" value="28"> Practised again</label></details>
+<details data-topic="Customer"><summary>29. How would you explain retrieval to a finance director?</summary><p>Use a familiar record lookup, show the supporting document and ask how they would handle a missing record.</p><label><input type="checkbox" value="29"> Practised again</label></details>
+<details data-topic="Customer"><summary>30. An architect disputes your proposed database. How do you proceed?</summary><p>Agree on one workload and failure test. Compare both options against an explicit threshold.</p><label><input type="checkbox" value="30"> Practised again</label></details>
+<details data-topic="Customer"><summary>31. What can you deliver while waiting for integration access?</summary><p>Build a contract-tested fixture and identify assumptions. Name the access owner and a date to validate them.</p><label><input type="checkbox" value="31"> Practised again</label></details>
+<details data-topic="Customer"><summary>32. How would you present an unsuccessful pilot?</summary><p>Show the original target, actual result and uncertainty. Recommend one bounded change or a reason to stop.</p><label><input type="checkbox" value="32"> Practised again</label></details>
+<details data-topic="Ownership"><summary>33. Why do you want direct responsibility for customer deployments?</summary><p>Connect a real moment of customer discovery to a technical decision and its observable outcome.</p><label><input type="checkbox" value="33"> Practised again</label></details>
+<details data-topic="Ownership"><summary>34. When did a customer teach you that your design was wrong?</summary><p>State your assumption, the evidence against it and the change you personally made.</p><label><input type="checkbox" value="34"> Practised again</label></details>
+<details data-topic="Ownership"><summary>35. Which project decision would you reverse today?</summary><p>Explain what was known then, the cost of the choice and a signal you would monitor earlier.</p><label><input type="checkbox" value="35"> Practised again</label></details>
+<details data-topic="Ownership"><summary>36. How did you align teams without formal authority?</summary><p>Identify the disagreement, shared measure and concrete commitment you secured.</p><label><input type="checkbox" value="36"> Practised again</label></details>
+<details data-topic="Ownership"><summary>37. Describe a time you challenged a risky launch.</summary><p>Explain the specific harm, your recommendation and how you handled disagreement. Use a real story.</p><label><input type="checkbox" value="37"> Practised again</label></details>
+<details data-topic="Ownership"><summary>38. How have you turned a customization into a reusable product feature?</summary><p>Describe repeated evidence across users, the stable abstraction and the exception you kept configurable.</p><label><input type="checkbox" value="38"> Practised again</label></details>
+<details data-topic="Ask the team"><summary>39. Which customer outcome would I own in my first quarter?</summary><p>Listen for a concrete deployment milestone, a baseline and a person responsible for evaluating it.</p><label><input type="checkbox" value="39"> Practised again</label></details>
+<details data-topic="Ask the team"><summary>40. How does a field observation become a product change?</summary><p>Ask for a recent example and how engineers and product teams divided ownership.</p><label><input type="checkbox" value="40"> Practised again</label></details>
+<details data-topic="Ask the team"><summary>41. How do engineers split time between implementation, travel and support?</summary><p>Clarify customer load, on-call expectations and how the team protects focused build time.</p><label><input type="checkbox" value="41"> Practised again</label></details>
+<details data-topic="Ask the team"><summary>42. What distinguishes a strong deployment from a successful demo here?</summary><p>Listen for sustained adoption, reliability and who operates the system after handover.</p><label><input type="checkbox" value="42"> Practised again</label></details>
+</section>
+<section class="card" id="plan"><h2>Four weeks of practice</h2>
+<ol><li><b>Discovery.</b> Ask the recruiter about stage order, time limits, deliverables, customer domain and AI-tool rules for each round. Prepare two project deep dives and eight true examples covering ownership, conflict, failure, ethics, influence, deadlines, feedback and change. Run three cases, rotating payout delays, confusing usage bills and low support adoption.</li>
+<li><b>Live coding.</b> Spend an hour each on the file parser, the <a href="./quota-lab.html">quota lab</a>, retry logic, a byte-limited cache and document retrieval. Narrate one failing test and fix per session.</li>
+<li><b>Deployment.</b> Sketch four designs covering tenant isolation, stale data, model rollback and peak demand. Build the take-home above. Record a five-minute walkthrough and reproduce your scores from a clean checkout.</li>
+<li><b>Interview rehearsal.</b> Run two complete mocks with a partner. Include a changed requirement, a customer objection and one example of poor judgment. Revisit your weakest skill twice.</li></ol>
+<h3>Score each rehearsal</h3><p>Give yourself 0 for missing, 1 for a claim and 2 for a demonstrated example in each area below. Record evidence beside each mark.</p>
+<ul><li>Discovery — identified the affected user and agreed on a measurable outcome.</li><li>Implementation — demonstrated the smallest useful workflow and an edge case.</li><li>Judgment — protected customer data and explained a failure or rollback.</li><li>Communication — explained two options and their consequences in plain language.</li><li>Ownership — named the decision maker, next check and evidence of success.</li></ul>
+<p>Practise the lowest-scoring area again. Before the interview, test your editor and drawing setup. Afterwards, write down one improvement while the discussion is fresh and respect any confidentiality agreement.</p>
+<p class="muted">Inspired by Shubh Jain’s <cite>The FDE Interview Playbook 2027</cite>, Part 2. These are original Academy exercises. Employers vary by team and role. Confirm interview format, timing and permitted tools with your recruiter.</p></section>
+</main>
+<script>
+const el=id=>document.getElementById(id);
+const cards=Array.from(document.querySelectorAll('[data-topic]'));
+const key='academy-fde-practice-1';
+let local=true;
+function progress(){
+ const done=cards.filter(c=>c.querySelector('input').checked).length;
+ el('count').textContent=done+' of '+cards.length+' practised'+(local?'':' · session only');
+}
+for(const card of cards){
+ const box=card.querySelector('input');
+ try{box.checked=localStorage.getItem(key+'-'+box.value)==='1'}catch{local=false}
+ box.onchange=()=>{try{localStorage.setItem(key+'-'+box.value,box.checked?'1':'0')}catch{local=false}progress()};
+}
+progress();
+el('filter').onchange=()=>{for(const c of cards)c.hidden=el('filter').value!=='all'&&c.dataset.topic!==el('filter').value};
+el('check').onsubmit=e=>{
+ e.preventDefault();
+ const values=el('answer').value.split(',').map(x=>x.trim());
+ const expected=[2,1,1,1,2,1];
+ const valid=values.length===6&&values.every(x=>/^\d+$/.test(x));
+ const hits=expected.filter((v,i)=>v===Number(values[i])).length;
+ el('feedback').textContent=!valid?'Enter six non-negative integers.':hits===6?'All six counts match. Now test conflicting duplicates.':hits+' of 6 counts match. Check the hint and try again.';
+ el('solution').hidden=!valid;
+};
+let remaining=3600,deadline,interval=null;
+function display(){el('clock').textContent=String(Math.floor(remaining/60)).padStart(2,'0')+':'+String(remaining%60).padStart(2,'0')}
+function stop(){clearInterval(interval);interval=null;el('start').textContent='Start'}
+function tick(){remaining=Math.max(0,Math.ceil((deadline-Date.now())/1000));display();if(!remaining){stop();el('status').textContent='Time is up. Summarise your decision and one trade-off.'}}
+function reset(){stop();remaining=Number(el('duration').value);display();el('status').textContent=''}
+el('reset').onclick=el('duration').onchange=reset;
+el('start').onclick=()=>{
+ if(interval!==null){tick();stop();if(remaining)el('start').textContent='Resume';return}
+ if(!remaining)reset();
+ deadline=Date.now()+remaining*1000;interval=setInterval(tick,250);el('start').textContent='Pause';
+};
+reset();
+</script></body></html>
