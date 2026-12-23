@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Design and test two rolling AI usage limits, reservation, settlement, reset and decision-accuracy SLOs with a deterministic simulator.">
+<title>AI usage limits and metering · AI Product Architecture Academy</title>
+<link rel="stylesheet" href="./career.css">
+<style>
+main{max-width:1060px}.intro{max-width:800px}.metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}.metric{background:var(--sub);border-radius:12px;padding:14px;min-width:0}.metric strong{display:block;font-size:26px;line-height:1.4;font-variant-numeric:tabular-nums}.metric progress{width:100%;accent-color:var(--accent)}.layout{display:grid;grid-template-columns:1fr 1fr;gap:16px}.layout>*{min-width:0}.fields{display:grid;grid-template-columns:1fr 1fr;gap:8px}.fields>*{min-width:0}.fields input{width:100%}.actions{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.actions button{min-height:44px}.check{display:flex;align-items:flex-start;gap:8px;margin:10px 0}.check input{margin-top:5px}.table-wrap{max-width:100%;overflow:auto}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:8px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-size:12px;color:var(--muted)}.note{border-left:3px solid var(--accent);padding:10px 14px;background:var(--sub);border-radius:0 10px 10px 0}.flow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:16px 0}.flow div{border:1px solid var(--line);padding:12px;border-radius:12px}.flow strong{display:block}.flow div:not(:last-child)::after{content:' →';color:var(--accent)}details{margin:12px 0;border-top:1px solid var(--line);padding-top:10px}summary{cursor:pointer;font-weight:650}.skip{position:absolute;transform:translateY(-200%)}.skip:focus{transform:none;padding:8px;background:var(--paper)}.empty{color:var(--muted)}#notice,#accuracy-result,#race-result{min-height:1.6em;overflow-wrap:anywhere}code{overflow-wrap:anywhere}@media(max-width:700px){.layout,.flow{grid-template-columns:1fr}.flow div:not(:last-child)::after{content:' ↓'}.metric strong{font-size:23px}.fields{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to lesson</a>
+<main id="main" tabindex="-1">
+<p><a href="./index.html">Core academy</a> / <a href="./career.html">Career Studio</a> / <a href="./production-case-studies.html">Production case studies</a></p>
+<p class="eyebrow">Production systems design · 45–60 min</p>
+<h1>Design an AI usage-limit system</h1>
+<p class="intro">A subscription product must enforce a five-hour limit and a weekly limit, report remaining usage, and offer an authorized reset. During a holiday spike, a busy tenant may send hundreds of concurrent requests. Design the system so retries, streaming, clock boundaries and resets do not silently overspend the budget.</p>
+<p class="muted">Prerequisites: HTTP APIs, database transactions, token budgets and basic monitoring. This is an original synthetic system-design exercise, not the implementation or policy of any real AI service.</p>
+<nav class="row" aria-label="Lesson sections"><a href="#contract">Contract</a><a href="#simulator">Simulator</a><a href="#architecture">Architecture</a><a href="#quality">Accuracy</a><a href="#challenge">Interview challenge</a></nav>
+
+<section class="card" id="contract">
+<h2>1. Define the contract before choosing infrastructure</h2>
+<p>A rate limiter usually limits request throughput. A usage quota limits billable or product-defined consumption over a time horizon. A request may cost many units; a streaming response consumes units gradually.</p>
+<ul><li><strong>Unit:</strong> integer usage credits; a real service must document how input, output, cached tokens and model weights map to credits, including rounding and policy version.</li><li><strong>Windows:</strong> 100 credits over the trailing 300 minutes and 300 credits over the trailing 7 days. The interval is (now − window, now], using authoritative server time. Both must permit admission.</li><li><strong>Lifecycle:</strong> reserve a conservative maximum before work; settle actual usage once, never more than reserved. Stop generation or atomically extend the reservation before consuming more. Confirm cancellation before releasing unused credits.</li><li><strong>Reset:</strong> for this exercise only, an authenticated, authorized short-window reset opens a new short epoch; the weekly ledger remains intact. At most one successful reset per 24 hours, with a durable operation ID. An existing in-flight request remains accountable to the weekly limit. This reset policy is a design assumption, not a universal requirement.</li><li><strong>Accuracy:</strong> at least 99.95% decision agreement with an independent reference ledger over an agreed period. Availability and latency are separate objectives. No known violation of the hard reservation invariant is acceptable.</li></ul>
+<div class="note"><strong>Worked example:</strong> 70 units have been charged. A request reserves 25, so only 5 remain in the five-hour budget. It settles at 10; remaining rises to 20, not 30. A second copy of the settlement must not free or charge units again.</div>
+</section>
+
+<section class="card" id="simulator">
+<div class="row spread"><h2>2. Run the reference ledger</h2><span id="clock" class="pill">Minute 0 · epoch 0</span></div>
+<p>Try requests, cancellations and replayed operation IDs, then advance time. Pending reservations count at their maximum; settled requests count at actual usage. The model anchors cost to admission time, not settlement time.</p>
+<div class="metrics">
+<div class="metric"><span>Five-hour budget</span><strong id="short-used">0 / 100</strong><progress id="short-bar" max="100" value="0" aria-label="Five-hour units used"></progress><small id="short-left">100 remaining</small></div>
+<div class="metric"><span>Weekly budget</span><strong id="week-used">0 / 300</strong><progress id="week-bar" max="300" value="0" aria-label="Weekly units used"></progress><small id="week-left">300 remaining</small></div>
+</div>
+<div class="layout">
+<div><h3>Request lifecycle</h3><div class="fields"><div><label for="request-id">Request ID</label><input id="request-id" value="r1" maxlength="64" autocomplete="off"></div><div><label for="reserved">Reserve credits</label><input id="reserved" type="number" value="70" min="1" max="300" step="1"></div><div><label for="actual">Actual credits</label><input id="actual" type="number" value="40" min="0" max="300" step="1"></div></div>
+<div class="actions"><button class="primary" id="reserve">Reserve</button><button id="settle">Settle / confirm cancellation</button><button id="next-id">New request ID</button></div><p class="muted">For cancellation, set actual credits to 0 after confirmed no consumption. Replay the same request ID to test idempotency.</p></div>
+<div><h3>Time and reset</h3><label for="minutes">Advance simulated minutes</label><input id="minutes" type="number" value="300" min="1" step="1"><div class="actions"><button id="advance">Advance clock</button></div><label for="reset-id">Reset operation ID</label><input id="reset-id" value="reset1" maxlength="64" autocomplete="off"><label class="check"><input id="authorized" type="checkbox"> Simulate server authorization granted</label><div class="actions"><button id="reset">Reset short window</button><button id="restart">Restart simulation</button></div></div>
+</div>
+<div class="note" id="notice" role="status">Make a reservation to begin.</div>
+<h3>Request ledger</h3><div class="table-wrap"><table><thead><tr><th>ID</th><th>Admission minute</th><th>Epoch</th><th>Reserved</th><th>Actual</th><th>State</th></tr></thead><tbody id="requests"><tr><td colspan="6" class="empty">No requests yet.</td></tr></tbody></table></div>
+<h3>Decision trace</h3><div class="table-wrap"><table><thead><tr><th>Minute</th><th>Operation</th><th>ID</th><th>Outcome</th><th>Replay</th></tr></thead><tbody id="events"><tr><td colspan="5" class="empty">No decisions yet.</td></tr></tbody></table></div>
+<p class="muted">Educational constraints: one tenant, in-memory integer ledger, serialized operations, unlimited retention during the session. Time advances only when you click. Production workers must enforce maximum execution duration and account for late telemetry; the browser model does not execute or meter actual LLMs.</p>
+</section>
+
+<section class="card" id="architecture">
+<h2>3. Architecture and concurrency</h2>
+<div class="flow" aria-label="Request admission flow"><div><strong>API gateway</strong> Auth; resolve tenant + request ID</div><div><strong>Quota service</strong> Policy; atomic reserve</div><div><strong>Model worker</strong> Hard credit ceiling; durable completion</div><div><strong>Usage ledger</strong> Idempotent settle; audit and reconciliation</div></div>
+<p>Partition by tenant so both windows are decided on one authoritative state. A regional owner or strongly consistent store serializes decisions for the same tenant. Replicas or cached UI estimates never make final admission decisions. Send settlement asynchronously through a durable outbox or equivalent retry mechanism, but do not admit without the reservation.</p>
+<h3>The race: why read-then-write fails</h3>
+<p>With 70 used, two workers each request 20. Both read 30 remaining before either writes. Predict the naïve result versus an atomic reservation.</p>
+<div class="actions"><button id="race" class="primary">Run the race</button></div><p class="note" id="race-result" role="status">Predict before running.</p>
+<h3>Data model and consistency</h3>
+<div class="table-wrap"><table><thead><tr><th>Record</th><th>Critical attributes</th></tr></thead><tbody><tr><td>Tenant policy</td><td>tenant_id, limits, version, short_epoch, last_reset</td></tr><tr><td>Usage reservation</td><td>tenant_id + request_id, intent hash, admission time, epoch, reserved, actual, state</td></tr><tr><td>Reset operation</td><td>tenant_id + reset_id, actor, policy decision, old/new epoch, timestamp</td></tr><tr><td>Settlement event</td><td>tenant_id + request_id + event identity, actual, source, event timestamp</td></tr></tbody></table></div>
+<p>In a relational implementation, lock the tenant's policy/usage serialization row, look up the request ID, calculate active commitments from the authoritative ledger, test both limits, insert the reservation, then commit. Every reserve, settle and reset must use the same serialization boundary. A transaction that observes only stale materialized totals is not enough.</p>
+<pre>BEGIN
+  lock tenant state
+  if existing operation ID:
+      verify same intent; return recorded decision
+  calculate short and weekly active reserved/actual cost
+  if both admit:
+      persist reservation and response
+  else:
+      persist denial and response
+COMMIT
+start model work only after committed reservation</pre>
+<p>For efficient retrieval, a sorted-by-time index can identify active events; aggregates can reduce scanning, but a boundary bucket must be evaluated exactly or explicitly bounded. Exact rolling logs cost memory proportional to event volume. Fixed windows are cheaper but allow boundary bursts; token buckets regulate throughput and do not implement two exact trailing usage windows by themselves. Select based on the explicit contract.</p>
+<h3>Holiday-scale hot tenants</h3>
+<ul><li>Fair per-tenant queues, request concurrency limits, bounded retries and jitter isolate heavy tenants from others; ingress backpressure protects the quota service.</li><li>A hot partition cannot be fixed safely by assigning independent full budgets to shards. If one owner bottlenecks, preallocate bounded regional credits under a global authority; stranded capacity and expired leases require reconciliation and fencing.</li><li>In a partition or uncertain commit, reject or temporarily hold new costly work rather than spend twice. Return a retryable status and stable operation ID; a repeat request retrieves its recorded decision. Degrade cached remaining-usage display honestly.</li><li>Example scale assumption: 1 million active users × 30 requests/day = 30 million admissions/day ≈ 347 average requests/s. A 20× peak is about 6,944/s; reservation + settlement yields roughly 13,889 write operations/s before retries. These are sizing estimates, not measurements.</li></ul>
+</section>
+
+<section class="card" id="quality">
+<h2>4. Make 99.95% measurable</h2>
+<p>Define a correctness SLI: correct admission decisions / eligible evaluated admission attempts, compared with an independently implemented, deterministic oracle that replays authoritative commit order, policy versions, server timestamps and request identities. Count incorrect allow, incorrect deny and wrong remaining balance separately. Specify whether idempotent replays form their own slice; do not let trivial replays inflate the metric. Instrument availability and p95/p99 admission latency independently.</p>
+<div class="fields"><div><label for="total">Eligible evaluated decisions</label><input id="total" type="number" min="1" step="1" value="40000"></div><div><label for="mismatch">Incorrect decisions</label><input id="mismatch" type="number" min="0" step="1" value="20"></div></div>
+<div class="actions"><button id="calculate">Evaluate correctness target</button></div><p class="note" id="accuracy-result" role="status">20 mismatches across 40,000 = 99.95%; 21 misses the objective.</p>
+<p><strong>Acceptance:</strong> choose an evaluation interval, coverage and sampling policy before launch. Use complete shadow replay when practical; a sample estimates population accuracy with uncertainty. Report both overall agreement and slices: region failover, concurrent bursts, short/weekly boundaries, retries and resets. An error budget is not permission for unsafe over-admission.</p>
+<h3>Failure injection checklist</h3>
+<ul><li>Timeout after committing a reservation but before replying; retry same ID, then verify one charge.</li><li>Duplicate or out-of-order settlement and reset; reject changed intent and stale epoch writes.</li><li>Worker crash halfway through streaming; retain reservation until reliable actual usage or confirmed cancellation, then reconcile.</li><li>Clock skew, exact 300-minute and 7-day expiry, hot-key contention and region failover.</li><li>Unauthorized reset, replayed authorization, weekly exhaustion after reset, high-volume tenant and cross-tenant ID collision.</li></ul>
+<p>Trace with tenant-safe IDs, policy version, epoch, admission decision, reservation age and actual units. Alert on rejected settlement overruns, stuck reservations, discrepancies between the ledger and provider telemetry, and excessive reset attempts. Use an audit trail to replay and reconcile; never store private prompts or secrets simply to meter usage.</p>
+</section>
+
+<section class="card" id="challenge">
+<h2>5. Independent design challenge</h2>
+<p>Design a real quota service with both rolling windows for a bursty subscription AI product. Write an API contract, schema and architecture decision record. Implement an atomic admission path; simulate retries, concurrent clients and resets. Compare exact logs with bounded aggregates under a synthetic load test.</p>
+<ol><li>Implement <code>POST /reservations</code>, <code>POST /reservations/{id}/settle</code>, <code>POST /short-window-reset</code>, and <code>GET /usage</code>; authenticate and scope every endpoint to the tenant.</li><li>Run a deterministic trace against an independent oracle; include randomized concurrent interleavings and the failure checklist above.</li><li>Measure decision disagreement, false allows, false denies, p95/p99 latency, and throughput at peak and per hot tenant. Explain your retention policy and failover behavior.</li><li>Submit a repository, executable test script, trace and an ADR. Use synthetic identities and no real API keys.</li></ol>
+<h3>Interview checks</h3>
+<details><summary>Why cannot I just increment the counter when the response finishes?</summary><p>Concurrent requests can all observe available credits and start expensive generation before the first finishes. Reserve a maximum atomically; settle the actual after work.</p></details>
+<details><summary>At minute 300, is the admission at minute zero still charged to the short window?</summary><p>No under (now − window, now]; it is still included in the weekly window. A different endpoint convention requires different tests.</p></details>
+<details><summary>Does resetting the short limit restore the weekly budget?</summary><p>No in the selected policy. Reset advances the short epoch only; the weekly ledger is unchanged, including outstanding reservations.</p></details>
+<details><summary>How does 99.95% correctness differ from 99.95% availability?</summary><p>Correctness compares decisions against a reference. Availability asks whether a service responds successfully within its defined good-event criteria. A fast wrong answer can be available but incorrect.</p></details>
+<details><summary>How would you support a single customer sending 1,000 simultaneous requests?</summary><p>Maintain one coordinated spend boundary, apply fair ingress and bounded concurrency, load test the hot partition, and consider globally allocated sub-budgets only with a documented lease/fencing protocol. Avoid independent full-budget copies.</p></details>
+<p><strong>Mastery evidence:</strong> explain the above without hints, pass the boundary and retry tests, produce a reproducible concurrency test with no known over-admission, and identify at least two trade-offs specific to your chosen storage. The browser lab alone is not proof of production accuracy or scale.</p>
+</section>
+<section class="card"><h2>Further study</h2><ul><li><a href="https://redis.io/docs/latest/develop/data-types/sorted-sets/" target="_blank" rel="noopener noreferrer">Redis sorted sets and time-ordered event indexing</a></li><li><a href="https://aws.amazon.com/builders-library/making-retries-safe-with-idempotent-APIs/" target="_blank" rel="noopener noreferrer">AWS Builders' Library — idempotent retry design</a></li><li><a href="https://sre.google/workbook/implementing-slos/" target="_blank" rel="noopener noreferrer">Google SRE Workbook — define service objectives and error budgets</a></li></ul><p class="muted">Sources reviewed 23 Dec 2026. The architecture, examples, synthetic limits and reset policy are independent educational designs.</p></section>
+<noscript><p>Enable JavaScript to run the interactive simulator. The full system-design lesson remains readable.</p></noscript>
+</main>
+<script type="module" src="./quota-lab-ui.mjs"></script>
+</body></html>
