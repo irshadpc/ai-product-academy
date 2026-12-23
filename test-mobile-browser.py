@@ -44,8 +44,12 @@ def verify(browser, width, theme):
         assert page.evaluate('document.documentElement.scrollWidth <= innerWidth')
     page.emulate_media(reduced_motion='reduce')
     page.goto('https://academy.test/#home/0/0')
-    assert page.locator('.hero-art animate').count() > 0
-    assert page.locator('.hero-art animate').first.evaluate("(el) => getComputedStyle(el).display") == 'none'
+    # The redesigned homepage has a static cost chart; future SVG animation must
+    # still respect the user's reduced-motion setting.
+    assert page.evaluate("matchMedia('(prefers-reduced-motion: reduce)').matches")
+    for animation in page.locator('.hero-art animate').all():
+        assert animation.evaluate("(el) => getComputedStyle(el).display") == 'none'
+    assert page.evaluate("document.querySelector('main').getAnimations({subtree:true}).every(a=>a.playState!=='running')")
     assert not errors, errors
     page.close()
 
