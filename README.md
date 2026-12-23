@@ -34,3 +34,13 @@ Open `career.html` for role-based roadmaps, job description matching, incident d
 ## Curriculum depth
 
 Read the [curriculum quality standard](CURRICULUM_STANDARD.md) and open [Inside LLM inference](inference-deep-dive.html) for the first expanded chapter.
+
+## Customer deployment practice
+
+[Forward Deployed Engineer interview practice](fde-interview.html) includes a timed payout case, a staged coding exercise, 42 original prompts and a four-week plan. [Usage limits lab](quota-lab.html) covers reservation, settlement and reset semantics. Run the independent local checks with Node.
+
+```sh
+node test_fde.mjs
+node test_quota_lab.mjs
+node test_quota_ui.mjs
+```
