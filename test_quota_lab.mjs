@@ -1,0 +1,25 @@
+import assert from 'node:assert/strict';
+import {QuotaLedger, SHORT, WEEK, RESET_COOLDOWN, decisionAccuracy, raceExample} from './quota-lab.mjs';
+let tests=0;
+function test(name, fn){fn(); tests++; console.log('PASS '+name);}
+test('exact cap and rejection',()=>{let q=new QuotaLedger(); assert.equal(q.reserve('a',100).ok,true); assert.equal(q.reserve('b',1).code,'SHORT_LIMIT'); assert.equal(q.usage().short,100);});
+test('reserve replay and changed intent',()=>{let q=new QuotaLedger();q.reserve('a',35);assert.equal(q.reserve('a',35).replay,true);assert.equal(q.reserve('a',20).code,'ID_CONFLICT');assert.equal(q.usage().short,35);});
+test('settlement releases only unused units',()=>{let q=new QuotaLedger();q.reserve('a',80);q.settle('a',30);assert.equal(q.usage().short,30);assert.equal(q.usage().weekly,30);assert.equal(q.reserve('b',70).ok,true);});
+test('settlement idempotency and conflict',()=>{let q=new QuotaLedger();q.reserve('a',40);assert.equal(q.settle('a',15).ok,true);assert.equal(q.settle('a',15).replay,true);assert.equal(q.settle('a',16).code,'SETTLEMENT_CONFLICT');assert.equal(q.usage().weekly,15);});
+test('overrun denied without releasing funds',()=>{let q=new QuotaLedger();q.reserve('a',30);assert.equal(q.settle('a',31).code,'EXCEEDS_RESERVATION');assert.equal(q.usage().weekly,30);});
+test('confirmed cancellation settles at zero',()=>{let q=new QuotaLedger();q.reserve('a',100);q.settle('a',0);assert.equal(q.usage().weekly,0);assert.equal(q.reserve('b',100).ok,true);});
+test('unknown or rejected request cannot settle',()=>{let q=new QuotaLedger();assert.equal(q.settle('unknown',1).code,'NOT_RESERVED');q.reserve('a',101);assert.equal(q.settle('a',0).code,'NOT_RESERVED');});
+test('short boundary excludes exactly 300 minutes old',()=>{let q=new QuotaLedger();q.reserve('a',100);q.advance(SHORT-1);assert.equal(q.usage().short,100);q.advance(1);assert.equal(q.usage().short,0);assert.equal(q.usage().weekly,100);});
+test('weekly boundary excludes exactly seven days old',()=>{let q=new QuotaLedger();q.reserve('a',100);q.advance(WEEK-1);assert.equal(q.usage().weekly,100);q.advance(1);assert.equal(q.usage().weekly,0);});
+test('weekly cap survives shorter-window expiration',()=>{let q=new QuotaLedger();for(let i=0;i<3;i++){q.reserve('r'+i,100);q.advance(SHORT);}assert.equal(q.usage().short,0);assert.equal(q.reserve('r3',1).code,'WEEKLY_LIMIT');});
+test('reset does not clear weekly usage',()=>{let q=new QuotaLedger();q.reserve('a',100);assert.equal(q.resetShort('x',true).ok,true);assert.equal(q.usage().short,0);assert.equal(q.usage().weekly,100);q.reserve('b',100);assert.equal(q.usage().weekly,200);});
+test('authorization, reset replay and cooldown',()=>{let q=new QuotaLedger();assert.equal(q.resetShort('x',false).code,'UNAUTHORIZED');assert.equal(q.epoch,0);q.resetShort('x',true);q.reserve('a',50);assert.equal(q.resetShort('x',true).replay,true);assert.equal(q.usage().short,50);assert.equal(q.resetShort('y',true).code,'RESET_COOLDOWN');q.advance(RESET_COOLDOWN);assert.equal(q.resetShort('z',true).ok,true);assert.equal(q.epoch,2);});
+test('late settlement of old epoch adjusts weekly only',()=>{let q=new QuotaLedger();q.reserve('a',80);q.resetShort('x',true);q.reserve('b',70);q.settle('a',20);assert.equal(q.usage().short,70);assert.equal(q.usage().weekly,90);});
+test('idempotent rejection stays rejected after reset',()=>{let q=new QuotaLedger();q.reserve('a',100);q.reserve('b',1);q.resetShort('x',true);assert.equal(q.reserve('b',1).code,'SHORT_LIMIT');assert.equal(q.reserve('c',1).ok,true);});
+test('late settlement retains original admission timestamp',()=>{let q=new QuotaLedger();q.reserve('a',80);q.advance(SHORT);q.settle('a',20);assert.equal(q.usage().short,0);assert.equal(q.usage().weekly,20);});
+test('input validation fails closed',()=>{let q=new QuotaLedger();for(const v of [0,-1,1.5,NaN,Infinity])assert.throws(()=>q.reserve('a',v));assert.throws(()=>q.reserve('<x>',5));assert.throws(()=>q.advance(-1));assert.throws(()=>q.settle('a',-1));assert.equal(q.usage().short,0);});
+test('race demonstration',()=>{let r=raceExample();assert.equal(r.naiveTotal,110);assert.equal(r.atomicTotal,90);assert.equal(r.second,'SHORT_LIMIT');});
+test('99.95 percent error budget',()=>{assert.equal(decisionAccuracy(40000,20).meetsTarget,true);assert.equal(decisionAccuracy(40000,21).meetsTarget,false);assert.equal(decisionAccuracy(1999,1).allowed,0);assert.equal(decisionAccuracy(1,0).meetsTarget,true);assert.throws(()=>decisionAccuracy(0,0));});
+test('deterministic mixed workload never over-admits',()=>{let q=new QuotaLedger(),seed=17, next=()=>{seed=(seed*48271)%2147483647;return seed;};for(let i=0;i<2000;i++){const action=next()%4, id='id'+(next()%100);if(action===0)q.reserve(id,1+next()%100);else if(action===1)q.settle(id,next()%100);else if(action===2)q.advance(1+next()%400);else q.resetShort('reset'+i,true);const u=q.usage();assert.ok(u.short>=0&&u.short<=100);assert.ok(u.weekly>=0&&u.weekly<=300);}});
+// The simulator uses serialized calls, so this is not a real multi-process concurrency/load test.
+console.log(tests+' model tests passed');
