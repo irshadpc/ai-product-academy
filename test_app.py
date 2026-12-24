@@ -4,7 +4,7 @@ import os
 p=Path(__file__).parent
 with sync_playwright() as w:
  b=w.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH', '/usr/bin/chromium'),headless=True,args=['--no-sandbox']); page=b.new_page(viewport={'width':1360,'height':900}); errs=[];page.on('pageerror',lambda e:errs.append(str(e)))
- page.set_content((p/'index.html').read_text()); assert page.locator('h1').inner_text().startswith('Build AI products')
+ page.set_content((p/'index.html').read_text()); assert page.locator('h1').inner_text().startswith('Learn how AI systems work')
  if os.environ.get('SCREENSHOT_DIR'):
   path=Path(os.environ['SCREENSHOT_DIR']);path.mkdir(parents=True,exist_ok=True);page.screenshot(path=path/'home-preview.png')
  for i in range(12):
