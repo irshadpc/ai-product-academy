@@ -1,0 +1,28 @@
+name: RAG motion checks
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: node --test test_rag_motion.mjs
+      - run: node --check rag-motion-ui.mjs
+      - run: node test_fde.mjs && node test_quota_lab.mjs && node test_quota_ui.mjs
+      - run: python assemble.py && git diff --exit-code -- index.html
+      - run: pip install playwright==1.51.0 && python -m playwright install --with-deps chromium
+      - run: |
+          export CHROMIUM_PATH="$(python -c 'from playwright.sync_api import sync_playwright; p=sync_playwright().start(); print(p.chromium.executable_path); p.stop()')"
+          python test_rag_motion_browser.py
+          python test_app.py
