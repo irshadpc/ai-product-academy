@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RAG in motion · AI Product Architecture Academy</title>
+<link rel="stylesheet" href="./career.css">
+<link rel="stylesheet" href="./rag-motion.css">
+</head>
+<body>
+<main>
+<a class="back" href="./index.html">← Core academy</a>
+<header class="intro">
+<p class="eyebrow">Concepts in motion · Context engineering</p>
+<h1>Why reranking matters</h1>
+<p>Follow a refund question through retrieval, reranking and evidence-grounded generation. Then disable reranking to see what breaks.</p>
+</header>
+<section class="card" aria-labelledby="sequence-title">
+<div class="row spread"><h2 id="sequence-title">From question to evidence</h2><span id="counter">Step 1 of 5</span></div>
+<nav aria-label="Sequence steps" class="steps" id="steps">
+<button type="button" data-step="0" aria-current="step">1. Ask</button>
+<button type="button" data-step="1">2. Retrieve</button>
+<button type="button" data-step="2">3. Score</button>
+<button type="button" data-step="3">4. Rerank</button>
+<button type="button" data-step="4">5. Ground</button>
+</nav>
+<div class="query"><strong>Question</strong><p>“When will my refund arrive?”</p></div>
+<div class="experiment"><label><input type="checkbox" id="rerank" checked> Use reranking</label><span>Context budget: 1 document</span></div>
+<h3 id="stage-title">Ask</h3>
+<p id="stage-description">The query asks when money arrives, not how to return an item.</p>
+<ol id="documents" aria-label="Ranked retrieved documents" class="documents"></ol>
+<div id="evidence" class="evidence" hidden><h3>Selected context and answer</h3><p id="selected"></p><p id="answer"></p></div>
+<p id="announcement" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
+<div class="controls" aria-label="Playback controls">
+<button type="button" id="prev" disabled>← Previous</button>
+<button type="button" id="play" class="primary">Play</button>
+<button type="button" id="next">Next →</button>
+<button type="button" id="reset">Restart</button>
+</div>
+<p class="muted fine">Use the step buttons or playback controls to proceed. Playback starts only when requested. Reduced-motion settings are respected.</p>
+<noscript><p>JavaScript is required for the interactive sequence. Retrieval finds candidates, reranking evaluates relevance, and the generator uses selected evidence or abstains when evidence is insufficient.</p></noscript>
+</section>
+<section class="card">
+<h2>Apply the idea</h2>
+<p>First run with reranking, then disable it and revisit the final step. Which document enters the context? What happens to answer quality?</p>
+<details><summary>Reveal engineering takeaway</summary><p>With a one-document budget, the first-pass ranking selects A, which cannot establish timing. Reranking selects C. In production, measure recall@k before reranking, rank quality (e.g. MRR), citation support, latency and cost separately. Reranking cannot recover a document missing from the candidate set. Enforce authorization before retrieval and treat retrieved text as untrusted data.</p></details>
+<p class="muted fine">Synthetic example only. Scores and refund timings are fictional, not measured model outputs or financial policy.</p>
+</section>
+</main>
+<script type="module" src="./rag-motion-ui.mjs"></script>
+</body>
+</html>
