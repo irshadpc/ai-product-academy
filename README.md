@@ -44,3 +44,7 @@ node test_fde.mjs
 node test_quota_lab.mjs
 node test_quota_ui.mjs
 ```
+
+## Concepts in motion
+
+[RAG reranking](rag-motion.html) is an original, accessible, deterministic five-step learning sequence with playback, a reranking toggle and a grounded-answer comparison. Run `node --test test_rag_motion.mjs` and `python test_rag_motion_browser.py` (Chromium and Playwright required).
